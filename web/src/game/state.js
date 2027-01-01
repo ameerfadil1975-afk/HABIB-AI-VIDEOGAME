@@ -15,6 +15,7 @@ export const INGREDIENT_COST = 1; // virtual coins per unit
 export function defaultState() {
   return {
     version: 1,
+    updatedAt: 0, // ms timestamp of the last local save; used to pick the newest copy in cloud sync
     name: '',
     lang: 'en',
     xp: 0,
@@ -62,7 +63,7 @@ export function loadState() {
 }
 
 export function saveState(state) {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); return true; } catch { return false; }
+  try { state.updatedAt = Date.now(); localStorage.setItem(SAVE_KEY, JSON.stringify(state)); return true; } catch { return false; }
 }
 
 export function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ } }
