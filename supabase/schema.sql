@@ -136,8 +136,9 @@ create policy "profiles_select_own" on public.profiles for select using (auth.ui
 create policy "profiles_insert_own" on public.profiles for insert with check (auth.uid() = id);
 create policy "profiles_update_own" on public.profiles for update using (auth.uid() = id) with check (auth.uid() = id);
 
--- Own-data read/write tables (no money math here).
-create policy "progress_own" on public.player_progress for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+-- Progress (level, XP, distance) is read-only for the client. Only the server or the reward RPC may write it.
+create policy "progress_read_own" on public.player_progress for select using (auth.uid() = user_id);
+-- Settings and cosmetic inventory hold no rewards, so the owner may write them.
 create policy "settings_own" on public.player_settings for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "inventory_own" on public.player_inventory for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "mission_progress_read_own" on public.mission_progress for select using (auth.uid() = user_id);
@@ -228,8 +229,11 @@ begin
 end;
 $$;
 
+-- The function pays a reward without checking the mission condition, so only the server
+-- (service role, for example an Edge Function) may call it. Signed-in clients must not.
 revoke all on function public.claim_mission_reward(text) from public;
-grant execute on function public.claim_mission_reward(text) to authenticated;
+revoke all on function public.claim_mission_reward(text) from authenticated;
+grant execute on function public.claim_mission_reward(text) to service_role;
 
 -- ---------- Mission seed ----------
 insert into public.missions (id, category, title_en, title_ar, description_en, description_ar, difficulty, reward_xp, reward_coins) values
