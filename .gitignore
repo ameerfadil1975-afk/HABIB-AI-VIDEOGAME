@@ -1,0 +1,27 @@
+# Dependencies / build output
+node_modules/
+web/dist/
+server/node_modules/
+*.log
+
+# Secrets
+.env
+.env.*
+!.env.example
+supabase/.temp/
+
+# Unreal Engine generated folders
+unreal/HABIB_AI/Binaries/
+unreal/HABIB_AI/Build/
+unreal/HABIB_AI/Intermediate/
+unreal/HABIB_AI/Saved/
+unreal/HABIB_AI/DerivedDataCache/
+unreal/HABIB_AI/.vs/
+unreal/HABIB_AI/*.sln
+unreal/HABIB_AI/Content/**/*.uasset.tmp
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
