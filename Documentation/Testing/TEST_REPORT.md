@@ -51,8 +51,10 @@ Result: **9 / 9 passed** (run 2027-01-01 in the cloud VM; CI runs the same comma
 | W8 | Café rejects unknown products and ingredients | `setPrice` returns null, `restock` returns `unknownItem`, coins unchanged | Added 2027-01-01, passes | PASS |
 | W9 | Cloud sync conflict rule | Newer `updatedAt` wins; ties keep local; no config means sync is off | Added 2027-01-01, passes | PASS |
 | W10 | Save timestamp | `saveState` writes a current millisecond `updatedAt` | Added 2027-01-01, passes | PASS |
+| W11 | Sync queue empty without a session | `hasPending()` false and `retryPending()` returns false when signed out | Added 2027-01-01, passes | PASS |
+| W12 | Sync auth helpers require config | `resetPassword` and `resendConfirmation` throw `sync_not_configured`; `updateDisplayName` returns false when signed out | Added 2027-01-01, passes | PASS |
 
-Result: **10 / 10 passed**.
+Result: **12 / 12 passed**.
 
 ## Not yet tested: cloud sync against a real Supabase project
 
