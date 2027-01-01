@@ -5,11 +5,20 @@ import path from 'node:path';
 import { respond, isUnsafe, refusal } from '../../shared/tutor.mjs';
 
 const WINDOW_MS = 10 * 60 * 1000;
+const SWEEP_EVERY = 1000;
 
 function makeRateLimiter(limit) {
   const hits = new Map();
+  let calls = 0;
   return function allow(ip) {
     const now = Date.now();
+    // Remove IPs whose entries have all expired, so the map cannot grow without limit.
+    calls += 1;
+    if (calls % SWEEP_EVERY === 0) {
+      for (const [key, list] of hits) {
+        if (!list.some((t) => now - t < WINDOW_MS)) hits.delete(key);
+      }
+    }
     const list = (hits.get(ip) || []).filter((t) => now - t < WINDOW_MS);
     if (list.length >= limit) {
       hits.set(ip, list);
@@ -69,9 +78,16 @@ const MIME = {
   '.wasm': 'application/wasm',
 };
 
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'X-Frame-Options': 'DENY',
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'",
+};
+
 function sendJson(res, status, body) {
   const text = JSON.stringify(body);
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...SECURITY_HEADERS });
   res.end(text);
 }
 
@@ -95,7 +111,9 @@ export function createApp(options = {}) {
   const allow = makeRateLimiter(rateLimit);
   const stats = { requests: 0, llm: 0, local: 0, blocked: 0, errors: 0 };
   const providerCall = options.providerCall || callProvider;
-  const staticDir = options.staticDir || path.resolve(import.meta.dirname, '../../web/dist');
+  const staticDir = path.resolve(options.staticDir || path.resolve(import.meta.dirname, '../../web/dist'));
+  // Only trust x-forwarded-for when the server runs behind a proxy you control.
+  const trustProxy = options.trustProxy ?? (env.TRUST_PROXY === '1' || env.TRUST_PROXY === 'true');
 
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
@@ -112,7 +130,7 @@ export function createApp(options = {}) {
       }
       if (req.method === 'POST' && url.pathname === '/api/ai/chat') {
         stats.requests += 1;
-        const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || 'unknown';
+        const ip = (trustProxy && (req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || 'unknown';
         if (!allow(ip)) return sendJson(res, 429, { ok: false, error: 'rate_limited' });
         let body;
         try { body = JSON.parse(await readBody(req)); } catch { return sendJson(res, 400, { ok: false, error: 'bad_json' }); }
@@ -122,7 +140,7 @@ export function createApp(options = {}) {
         const history = Array.isArray(body?.history) ? body.history.slice(-10) : [];
         if (!message || message.length > 500) return sendJson(res, 400, { ok: false, error: 'invalid_message', maxLength: 500 });
 
-        if (isUnsafe(message, lang)) {
+        if (isUnsafe(message, lang) || history.some((h) => isUnsafe(String(h?.text ?? ''), lang))) {
           stats.blocked += 1;
           return sendJson(res, 200, { ok: true, reply: refusal(lang), source: 'safety' });
         }
@@ -144,11 +162,12 @@ export function createApp(options = {}) {
 
       // Static game build (production single-server mode).
       if (req.method === 'GET' && fs.existsSync(staticDir) && !url.pathname.startsWith('/api/')) {
-        let file = path.join(staticDir, path.normalize(url.pathname).replace(/^(\.\.[/\\])+/, ''));
-        if (!file.startsWith(staticDir)) return sendJson(res, 403, { ok: false, error: 'forbidden' });
+        let file = path.resolve(staticDir, '.' + path.posix.normalize(url.pathname));
+        const rel = path.relative(staticDir, file);
+        if (rel.startsWith('..') || path.isAbsolute(rel)) return sendJson(res, 403, { ok: false, error: 'forbidden' });
         if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(staticDir, 'index.html');
         if (fs.existsSync(file)) {
-          res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
+          res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', ...SECURITY_HEADERS });
           return fs.createReadStream(file).pipe(res);
         }
       }

@@ -1,5 +1,6 @@
 #include "Backend/HABIBAIClient.h"
 #include "HABIB_AI.h"
+#include "Async/Async.h"
 #include "HttpModule.h"
 #include "Interfaces/IHttpRequest.h"
 #include "Interfaces/IHttpResponse.h"
@@ -37,24 +38,27 @@ void UHABIBAIClient::SendChat(const FString& Message, const FString& Language, c
     Request->SetTimeout(15.f);
 
     // The callback is copied into the lambda so the request can finish after this object is gone.
+    // The HTTP thread must not touch game objects, so OnDone is always called on the game thread.
+    // OnDone itself should capture weak pointers (for example TWeakObjectPtr) to any UObject it uses.
     Request->OnProcessRequestComplete().BindLambda(
         [OnDone = MoveTemp(OnDone)](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
         {
-            if (!bConnected || !Response.IsValid() || Response->GetResponseCode() != 200)
-            {
-                if (OnDone) OnDone(false, TEXT(""));
-                return;
-            }
-            TSharedPtr<FJsonObject> Json;
-            TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Response->GetContentAsString());
-            if (!FJsonSerializer::Deserialize(Reader, Json) || !Json.IsValid())
-            {
-                if (OnDone) OnDone(false, TEXT(""));
-                return;
-            }
+            bool bOk = false;
             FString Reply;
-            Json->TryGetStringField(TEXT("reply"), Reply);
-            if (OnDone) OnDone(!Reply.IsEmpty(), Reply);
+            if (bConnected && Response.IsValid() && Response->GetResponseCode() == 200)
+            {
+                TSharedPtr<FJsonObject> Json;
+                TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Response->GetContentAsString());
+                if (FJsonSerializer::Deserialize(Reader, Json) && Json.IsValid())
+                {
+                    Json->TryGetStringField(TEXT("reply"), Reply);
+                    bOk = !Reply.IsEmpty();
+                }
+            }
+            AsyncTask(ENamedThreads::GameThread, [OnDone = MoveTemp(OnDone), bOk, Reply]()
+            {
+                if (OnDone) OnDone(bOk, Reply);
+            });
         });
 
     if (!Request->ProcessRequest())
