@@ -116,3 +116,25 @@ test('café expansion needs 60 coins and works once', () => {
   assert.equal(s.cafe.level, 2);
   assert.equal(C.expandCafe(s).reason, 'max');
 });
+
+test('café pays the order price even if the price changes before serving', () => {
+  const s = S.defaultState();
+  s.cafe.open = true;
+  s.cafe.prices.bun = 5;
+  const order = { product: 'bun', customer: { en: 'A', ar: 'أ' }, steps: ['bun', 'coffee'], done: 2, price: 5 };
+  C.setPrice(s, 'bun', 12);
+  const coinsBefore = s.coins;
+  const res = C.serveOrder(s, order);
+  assert.equal(res.ok, true);
+  assert.equal(res.revenue, 6); // 5 from the order + 1 tip
+  assert.equal(s.coins, coinsBefore + 6);
+});
+
+test('café rejects unknown products and ingredients', () => {
+  const s = S.defaultState();
+  assert.equal(C.setPrice(s, 'foo', 5), null);
+  assert.equal(s.cafe.prices.foo, undefined);
+  assert.equal(C.restock(s, 'foo').reason, 'unknownItem');
+  assert.equal(s.cafe.inventory.foo, undefined);
+  assert.equal(s.coins, 30);
+});

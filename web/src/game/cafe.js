@@ -53,10 +53,11 @@ export function tapIngredient(state, order, ingredient) {
   return { ok: true };
 }
 
-export function serveOrder(state, order) {
+export function serveOrder(state, order, events) {
   if (!order) return { ok: false, reason: 'noOrder' };
   if (order.done < order.steps.length) return { ok: false, reason: 'notDone' };
-  const revenue = state.cafe.prices[order.product];
+  // Pay the price shown when the order was taken, not a price edited afterwards.
+  const revenue = Number.isFinite(order.price) ? order.price : state.cafe.prices[order.product];
   const tip = state.cafe.satisfaction >= 92 ? 1 : 0;
   state.cafe.sales += revenue + tip;
   state.cafe.served += 1;
@@ -64,12 +65,13 @@ export function serveOrder(state, order) {
   state.stats.orders += 1;
   state.skills.business += 1;
   addCoins(state, revenue + tip);
-  addXp(state, 6);
+  addXp(state, 6, events);
   if (state.cafe.served % 5 === 0) state.cafe.day += 1;
   return { ok: true, revenue: revenue + tip, tip };
 }
 
 export function restock(state, ingredient) {
+  if (!INGREDIENT_NAMES[ingredient]) return { ok: false, reason: 'unknownItem' };
   const cost = 5 * INGREDIENT_COST;
   if (state.coins < cost) return { ok: false, reason: 'noCoins' };
   state.coins -= cost;
@@ -79,6 +81,7 @@ export function restock(state, ingredient) {
 }
 
 export function setPrice(state, product, price) {
+  if (!MENU_ITEMS[product]) return null;
   const p = Math.max(1, Math.min(20, Math.round(Number(price) || 1)));
   state.cafe.prices[product] = p;
   return p;
