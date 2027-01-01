@@ -166,6 +166,13 @@ const dict = {
   'settings.resetYes': { en: 'Yes, delete', ar: 'نعم، احذف' },
   'settings.resetNo': { en: 'Cancel', ar: 'إلغاء' },
 
+  'settings.backup': { en: 'Backup save', ar: 'نسخة احتياطية' },
+  'settings.export': { en: 'Export save file', ar: 'تصدير ملف الحفظ' },
+  'settings.import': { en: 'Import save file', ar: 'استيراد ملف الحفظ' },
+  'settings.importConfirm': { en: 'Replace current progress with the imported save?', ar: 'استبدال التقدم الحالي بالحفظ المستورد؟' },
+  'settings.importFailed': { en: 'Import failed. The file is not a valid save.', ar: 'فشل الاستيراد. الملف ليس حفظاً صالحاً.' },
+  'settings.exported': { en: 'Save file downloaded.', ar: 'تم تنزيل ملف الحفظ.' },
+
   'sync.title': { en: 'Account and cloud sync', ar: 'الحساب والمزامنة السحابية' },
   'sync.notConfigured': { en: 'Cloud sync is off. The game saves only on this device. To enable sync, set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY for the web app.', ar: 'المزامنة السحابية متوقفة. اللعبة تحفظ على هذا الجهاز فقط. لتفعيل المزامنة اضبط VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY لتطبيق الويب.' },
   'sync.note': { en: 'Sign in to keep a copy of your progress online. Your device save always works, even offline.', ar: 'سجّل الدخول لحفظ نسخة من تقدمك على الإنترنت. الحفظ على جهازك يعمل دائماً حتى دون اتصال.' },
@@ -210,6 +217,13 @@ const dict = {
   'mission.ai.desc': { en: 'Talk to HABIB AI and ask for guidance.', ar: 'تحدث مع حبيب واطلب الإرشاد.' },
   'mission.master.title': { en: 'HABIB Master', ar: 'بطل عالم حبيب' },
   'mission.master.desc': { en: 'Pass all four labs and serve 5 café orders.', ar: 'انجح في المختبرات الأربعة وقدّم ٥ طلبات.' },
+
+  'tutorial.title': { en: 'How to play', ar: 'كيف تلعب' },
+  'tutorial.step1': { en: 'Move with WASD or the arrow keys. On mobile, use the joystick.', ar: 'تحرك بـ WASD أو مفاتيح الأسهم. على الموبايل، استخدم عصا التحكم.' },
+  'tutorial.step2': { en: 'Press E or tap Interact to enter a building.', ar: 'اضغط E أو المس "تفاعل" للدخول إلى مبنى.' },
+  'tutorial.step3': { en: 'Space to jump. Esc closes panels.', ar: 'مسافة للقفز. Esc لإغلاق اللوحات.' },
+  'tutorial.step4': { en: 'Walk 20 metres to complete your first mission and earn XP.', ar: 'امشِ ٢٠ متراً لإكمال مهمتك الأولى وكسب الخبرة.' },
+  'tutorial.close': { en: 'Got it', ar: 'فهمت' },
 };
 
 let lang = 'en';

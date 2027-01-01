@@ -169,6 +169,14 @@ const game = {
     game.mode = 'playing';
     game.ui.refreshHUD();
     game.ui.toast(isNew ? t('toast.newGame') : t('toast.continued'), 'gold');
+    if (isNew) {
+      try {
+        if (!localStorage.getItem('habib-tutorial-seen')) {
+          localStorage.setItem('habib-tutorial-seen', '1');
+          setTimeout(() => { try { game.ui.openTutorial(); } catch { /* ignore */ } }, 600);
+        }
+      } catch { /* ignore */ }
+    }
     S.saveState(state);
   },
 

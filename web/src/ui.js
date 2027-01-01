@@ -118,9 +118,12 @@ export function initUI(game) {
       ),
       el('div', { class: 'menu-row' },
         el('button', { class: 'menu-btn secondary', type: 'button', text: t('menu.settings'), onclick: () => { sfx.click(); ui.openSettings(); } }),
-        el('button', { class: 'menu-btn secondary', type: 'button', text: t('menu.language'), onclick: () => { sfx.click(); ui.toggleLanguage(); } }),
+        el('button', { class: 'menu-btn secondary', type: 'button', text: t('tutorial.title'), onclick: () => { sfx.click(); ui.openTutorial(); } }),
       ),
-      el('button', { class: 'menu-btn secondary', type: 'button', text: t('menu.exit'), onclick: () => { sfx.click(); ui.toast(t('toast.exit')); } }),
+      el('div', { class: 'menu-row' },
+        el('button', { class: 'menu-btn secondary', type: 'button', text: t('menu.language'), onclick: () => { sfx.click(); ui.toggleLanguage(); } }),
+        el('button', { class: 'menu-btn secondary', type: 'button', text: t('menu.exit'), onclick: () => { sfx.click(); ui.toast(t('toast.exit')); } }),
+      ),
       el('div', { class: 'menu-foot', text: 'HABIB WORLD MVP v0.1 · ' + t('cafe.virtualOnly') }),
     );
     menuEl.append(box);
@@ -260,6 +263,19 @@ export function initUI(game) {
     }
     ui.openPanel({ title: t(labState.lab.nameKey), sub: t('academy.title'), body });
   }
+
+  ui.openTutorial = () => {
+    const body = el('div', {},
+      el('p', { class: 'panel-sub', text: t('tutorial.step1') }),
+      el('p', { class: 'panel-sub', text: t('tutorial.step2') }),
+      el('p', { class: 'panel-sub', text: t('tutorial.step3') }),
+      el('p', { class: 'panel-sub', text: t('tutorial.step4') }),
+      el('div', { class: 'btn-row', style: 'justify-content:center;margin-top:10px' },
+        el('button', { class: 'btn gold', type: 'button', text: t('tutorial.close'), onclick: () => { sfx.click(); ui.closePanel(); } }),
+      ),
+    );
+    ui.openPanel({ title: t('tutorial.title'), sub: t('app.tagline'), body });
+  };
 
   ui.getLabState = () => labState;
 
