@@ -580,6 +580,7 @@ export function initUI(game) {
           } }),
           el('button', { class: 'btn small ghost', type: 'button', text: t('sync.signOut'), onclick: async () => {
             sfx.click();
+            game.cancelSyncSoon();
             await Sync.signOut();
             paintAccount();
           } }),
