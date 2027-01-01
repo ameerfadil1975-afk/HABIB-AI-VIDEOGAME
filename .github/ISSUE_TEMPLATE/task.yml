@@ -1,0 +1,39 @@
+name: Development task
+description: A feature or improvement with acceptance criteria
+labels: ["task"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Core game development
+        - Character and animation
+        - Academy
+        - Coffee & Kitchen
+        - HABIB AI
+        - Backend / Supabase
+        - UI/UX and localization
+        - Mobile optimization
+        - WebGPU
+        - Testing
+        - Deployment
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria (verifiable)
+      placeholder: "- [ ] Player can ...\n- [ ] Test added and passing"
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes / dependencies

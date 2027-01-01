@@ -1,0 +1,36 @@
+name: Bug report
+description: Something does not work as expected
+labels: ["bug", "testing"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Describe the bug and which world it affects (Academy, Coffee & Kitchen, HABIB AI, town, UI).
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Start game\n2. Walk to ...\n3. Press E"
+    validations:
+      required: true
+  - type: input
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform / version
+      placeholder: "Web (Chromium) / Unreal 5.x / Android device"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Screenshots or logs
+      description: Do not include personal data, API keys or secrets.
