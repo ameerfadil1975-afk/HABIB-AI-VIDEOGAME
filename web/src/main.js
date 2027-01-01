@@ -88,10 +88,18 @@ const game = {
     if (!Sync.isSignedIn()) return;
     clearTimeout(syncTimer);
     syncTimer = setTimeout(async () => {
-      if (!game.state) return;
+      syncTimer = null;
+      if (!game.state || !Sync.isSignedIn()) return;
       const res = await Sync.push(game.state);
-      if (!res.ok) game.ui.toast(t('toast.syncFailed'));
+      if (res.ok) return;
+      if (res.reason === 'failed') game.ui.toast(t('toast.syncFailed'));
     }, 2000);
+  },
+
+  // Drop a pending push. Sign-out calls this so no push runs without a session.
+  cancelSyncSoon() {
+    clearTimeout(syncTimer);
+    syncTimer = null;
   },
 
   // Sign-in and "Sync now": pull the cloud save; the newer copy wins. Push otherwise.
@@ -99,6 +107,7 @@ const game = {
     if (!Sync.isSignedIn()) return false;
     let remote = null;
     try { remote = await Sync.pull(); } catch { remote = null; }
+    if (!Sync.isSignedIn()) return false;
     const local = game.state || S.loadState();
     if (remote && Sync.chooseNewest(local, remote) === 'remote') {
       S.saveState(remote);
