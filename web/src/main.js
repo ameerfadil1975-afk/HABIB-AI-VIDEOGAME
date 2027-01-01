@@ -20,7 +20,6 @@ const world = buildWorld(scene);
 const player = createHabib(1.0);
 scene.add(player.root);
 
-// Local indicator above the player so the player can always find their character.
 const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.36, 4), new THREE.MeshBasicMaterial({ color: 0xffd34d }));
 arrow.rotation.x = Math.PI;
 scene.add(arrow);
@@ -59,7 +58,6 @@ const game = {
     if (game.ui) {
       if (game.state) game.ui.refreshHUD();
       if (document.getElementById('panel-wrap').classList.contains('hidden') === false && game.state) {
-        // Panel text is rebuilt next time it opens; close it to avoid mixed languages.
         game.ui.closePanel();
       }
     }
@@ -83,7 +81,6 @@ const game = {
     game.syncSoon();
   },
 
-  // Cloud sync is optional. It only runs when the player is signed in to Supabase.
   syncSoon() {
     if (!Sync.isSignedIn()) return;
     clearTimeout(syncTimer);
@@ -96,16 +93,13 @@ const game = {
     }, 2000);
   },
 
-  // Drop a pending push. Sign-out calls this so no push runs without a session.
   cancelSyncSoon() {
     clearTimeout(syncTimer);
     syncTimer = null;
   },
 
-  // Sign-in and "Sync now": pull the cloud save; the newer copy wins. Push otherwise.
   async syncCloud() {
     if (!Sync.isSignedIn()) return false;
-    // Flush any push that failed earlier (offline queue) before pulling.
     try { await Sync.retryPending(); } catch { /* ignore; pull still runs */ }
     let remote = null;
     try { remote = await Sync.pull(); } catch { remote = null; }
@@ -161,7 +155,7 @@ const game = {
   beginSession(state, isNew) {
     game.state = state;
     game.order = null;
-    game.chatHistory = [];
+    game.chatHistory = Array.isArray(state.chatHistory) ? state.chatHistory : (state.chatHistory = []);
     setLang(state.lang || 'en');
     applyDir();
     playerPos.set(state.pos?.x ?? 0, 0, state.pos?.z ?? 6);
@@ -182,6 +176,7 @@ const game = {
     const s = S.defaultState();
     s.lang = document.documentElement.lang === 'ar' ? 'ar' : (window.localStorage.getItem('habib-lang') === 'ar' ? 'ar' : 'en');
     s.name = '';
+    s.chatHistory = [];
     S.saveState(s);
     game.beginSession(s, true);
   },
@@ -196,7 +191,6 @@ const ui = initUI(game);
 game.ui = ui;
 ui.wireHUD();
 
-// Language preference is shared across the menu before a save exists.
 const savedLang = (() => { try { return localStorage.getItem('habib-lang'); } catch { return null; } })();
 if (savedLang === 'ar') { setLang('ar'); applyDir(); }
 const originalSetLanguage = game.setLanguage;
@@ -219,7 +213,6 @@ game.events.onLevel(({ level }) => {
   sfx.reward();
 });
 
-// ---------- Input: keyboard ----------
 window.addEventListener('keydown', (e) => {
   const tag = (document.activeElement?.tagName || '').toUpperCase();
   if (tag === 'INPUT' || tag === 'TEXTAREA') return;
@@ -233,7 +226,6 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => keys.delete(e.code));
 window.addEventListener('blur', () => keys.clear());
 
-// ---------- Input: camera drag on canvas ----------
 let drag = null;
 canvas.addEventListener('pointerdown', (e) => {
   if (game.mode !== 'playing') return;
@@ -252,7 +244,6 @@ canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', endDrag);
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-// ---------- Input: virtual joystick ----------
 const joyEl = document.getElementById('joystick');
 const knobEl = document.getElementById('joy-knob');
 let joyPointer = null;
@@ -284,7 +275,6 @@ joyEl.addEventListener('pointermove', (e) => {
 joyEl.addEventListener('pointerup', (e) => { if (joyPointer === e.pointerId) resetJoy(); });
 joyEl.addEventListener('pointercancel', (e) => { if (joyPointer === e.pointerId) resetJoy(); });
 
-// ---------- Resize ----------
 function onResize() {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
@@ -293,7 +283,6 @@ function onResize() {
 window.addEventListener('resize', onResize);
 onResize();
 
-// ---------- Game loop ----------
 const clock = new THREE.Clock();
 let elapsed = 0;
 let hudTimer = 0;
@@ -304,7 +293,6 @@ function step(dt) {
   fade = Math.min(1, fade + dt * 1.5);
 
   if (game.mode === 'playing' && game.state) {
-    // Movement input: keyboard + joystick
     let mx = 0, my = 0;
     if (keys.has('KeyA') || keys.has('ArrowLeft')) mx -= 1;
     if (keys.has('KeyD') || keys.has('ArrowRight')) mx += 1;
@@ -330,7 +318,6 @@ function step(dt) {
       const nx = playerPos.x + dx * speed * dt;
       const nz = playerPos.z + dz * speed * dt;
       playerPos.x = nx; playerPos.z = nz;
-      // Collision with solid objects (circular blockers)
       for (const b of world.blockers) {
         const ox = playerPos.x - b.x, oz = playerPos.z - b.z;
         const d = Math.hypot(ox, oz);
@@ -342,21 +329,18 @@ function step(dt) {
       }
       playerPos.x = Math.max(-52, Math.min(52, playerPos.x));
       playerPos.z = Math.max(-52, Math.min(52, playerPos.z));
-      // Face movement direction (shortest turn)
       const target = Math.atan2(dx, dz);
       let diff = target - player.root.rotation.y;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       player.root.rotation.y += diff * Math.min(1, dt * 12);
 
-      // Only real movement counts (pushing into a wall does not).
       const moved = Math.hypot(playerPos.x - startX, playerPos.z - startZ);
       const before = game.state.stats.distance;
       game.state.stats.distance += moved;
       if (before < 20 && game.state.stats.distance >= 20) game.progress();
     }
 
-    // Jump physics
     if (!grounded) {
       vy -= 20 * dt;
       playerPos.y += vy * dt;
@@ -370,7 +354,6 @@ function step(dt) {
     arrow.position.set(playerPos.x, playerPos.y + 2.95 + Math.sin(elapsed * 3) * 0.08, playerPos.z);
     arrow.rotation.y += dt * 1.5;
 
-    // Find nearby interaction zone
     let near = null, best = Infinity;
     for (const z of world.zones) {
       const d = Math.hypot(playerPos.x - z.x, playerPos.z - z.z);
@@ -386,7 +369,6 @@ function step(dt) {
     if (game.zoneNear) { game.zoneNear = null; ui.updatePrompt(null); }
   }
 
-  // Camera follow
   const targetY = playerPos.y + 1.55;
   const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   const desired = new THREE.Vector3(
@@ -397,7 +379,6 @@ function step(dt) {
   camera.position.lerp(desired, 1 - Math.exp(-9 * dt));
   camera.lookAt(playerPos.x, targetY, playerPos.z);
 
-  // Sun follows player so the small town always has consistent light
   world.sun.position.set(playerPos.x + 30, 50, playerPos.z + 20);
   world.sun.target.position.set(playerPos.x, 0, playerPos.z);
   world.sun.target.updateMatrixWorld();
@@ -418,14 +399,12 @@ function frame() {
   renderer.render(scene, camera);
 }
 
-// ---------- Boot ----------
 Sync.restore();
 game.applyQuality();
 ui.openMenu();
 document.getElementById('loading').classList.add('hidden');
 frame();
 
-// Save the current location when the player leaves the page.
 window.addEventListener('pagehide', () => {
   if (game.state) {
     game.state.pos = { x: playerPos.x, z: playerPos.z };

@@ -18,13 +18,10 @@ let lastSyncAt = 0;
 let lastError = '';
 let listeners = [];
 
-// Retry state for pushes that failed because of the network.
-let retryTimer = null;
+const retryTimer = null;
 let retryDelay = 5000;
 const MAX_RETRY_DELAY = 60000;
 
-// Pure helper: pick the newer of two saves (by updatedAt). Ties keep the local save.
-// The same rule as the server-side sync design: newest timestamp wins.
 export function chooseNewest(local, remote) {
   if (!remote) return 'local';
   if (!local) return 'remote';
@@ -44,7 +41,6 @@ export function hasPending() {
   try { return Boolean(localStorage.getItem(PENDING_KEY)); } catch { return false; }
 }
 
-// Listen for status changes. Returns a function that removes the listener.
 export function onChange(fn) {
   listeners.push(fn);
   return () => { listeners = listeners.filter((l) => l !== fn); };
@@ -75,7 +71,6 @@ function writePending(value) {
   } catch { /* storage may be disabled */ }
 }
 
-// Restore a saved session on page load (synchronous: only reads localStorage).
 export function restore() {
   if (!isConfigured) { setStatus('off'); return null; }
   session = readSession();
@@ -127,7 +122,6 @@ async function restFetch(path, init = {}, retried = false) {
     },
   });
   if (res.status === 401 && !retried && session && session.refresh_token) {
-    // Force one refresh, then retry the request.
     session.expires_at = 0;
     return restFetch(path, init, true);
   }
@@ -149,7 +143,6 @@ export async function signIn(email, password) {
   return getUser();
 }
 
-// Returns { confirm: true } when Supabase asks the player to confirm their email first.
 export async function signUp(email, password) {
   if (!isConfigured) throw new Error('sync_not_configured');
   const data = await authFetch('signup', {
@@ -170,7 +163,6 @@ export async function signOut() {
   }
   session = null;
   writeSession(null);
-  // Drop any pending push so the next account never uploads this user's save.
   clearRetryTimer();
   writePending(null);
   setStatus(isConfigured ? 'signed-out' : 'off');
@@ -188,7 +180,6 @@ export async function resendConfirmation(email) {
   return true;
 }
 
-// Download the cloud save for the signed-in user, or null when there is none yet.
 export async function pull() {
   if (!isSignedIn()) return null;
   try {
@@ -210,8 +201,6 @@ function friendlyError(err) {
   return raw;
 }
 
-// Upload the current save. One row per user; a later save replaces it.
-// On a network failure the save is queued and retried later.
 export async function push(state) {
   const result = await doPush(state);
   if (result.ok) {
@@ -246,7 +235,6 @@ async function doPush(state) {
   }
 }
 
-// Retry a queued push. Called on a timer, on "online", and on "Sync now".
 export async function retryPending() {
   if (!isSignedIn()) { writePending(null); clearRetryTimer(); return false; }
   const pending = readPending();
@@ -276,7 +264,29 @@ function clearRetryTimer() {
   retryDelay = 5000;
 }
 
-// Update the signed-in user's display name in the profiles table.
+export async function claimMissionReward(missionId) {
+  if (!isSignedIn() || !isConfigured) return null;
+  const id = String(missionId || '').trim();
+  if (!id) return null;
+  try { await refreshIfNeeded(); } catch { /* try anyway */ }
+  try {
+    const res = await fetch(`${URL_BASE}/functions/v1/sync-progress`, {
+      method: 'POST',
+      headers: {
+        apikey: ANON_KEY,
+        Authorization: `Bearer ${session.access_token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ mission_id: id }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => null);
+    return (data && data.reward) || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function updateDisplayName(name) {
   if (!isSignedIn()) return false;
   const trimmed = String(name || '').trim().slice(0, 24);
@@ -288,7 +298,6 @@ export async function updateDisplayName(name) {
   return true;
 }
 
-// Kick off a retry when the browser comes back online.
 if (typeof window !== 'undefined') {
   window.addEventListener('online', () => { retryPending(); });
 }

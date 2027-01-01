@@ -39,6 +39,7 @@ export function defaultState() {
     },
     stats: { distance: 0, challenges: 0, orders: 0, chats: 0 },
     settings: { quality: 'medium', sound: true },
+    chatHistory: [],
   };
 }
 
@@ -57,6 +58,7 @@ export function loadState() {
       labs: { ...base.labs, ...(data.labs || {}) },
       stats: { ...base.stats, ...(data.stats || {}) },
       settings: { ...base.settings, ...(data.settings || {}) },
+      chatHistory: Array.isArray(data.chatHistory) ? data.chatHistory.slice(-50) : base.chatHistory,
       cafe: { ...base.cafe, ...(data.cafe || {}), prices: { ...base.cafe.prices, ...(data.cafe?.prices || {}) }, inventory: { ...base.cafe.inventory, ...(data.cafe?.inventory || {}) } },
     };
   } catch { return null; }
@@ -68,7 +70,6 @@ export function saveState(state) {
 
 export function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ } }
 
-// Events let the UI show toasts when something is unlocked.
 export function makeEvents() {
   const listeners = [];
   return {
@@ -125,7 +126,6 @@ export function currentMission(state) {
 export function missionLabel(m) { return t(m.key + '.title'); }
 export function missionDesc(m) { return t(m.key + '.desc'); }
 
-// Call after any state change. Awards only when the condition becomes true.
 export function checkProgress(state, events) {
   for (const m of MISSIONS) {
     if (!state.missionsDone.includes(m.id) && m.done(state)) {
