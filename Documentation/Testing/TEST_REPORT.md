@@ -32,8 +32,8 @@ Result: **7 / 7 passed**.
 | G10 | Send unsafe message in chat | Refusal, no provider call | "I cannot help with that request…" | PASS |
 | G11 | Reload page, Continue | Continue enabled, state restored (coins 76, level 2, xp 72, labs.math 1, served 1, missions, achievements), HUD mission "Speak to a Customer" | Same | PASS |
 | G12 | Settings → العربية | `dir=rtl`, `lang=ar`, panel title "الإعدادات", HUD mission and Ask HABIB label in Arabic | Same | PASS |
-| G13 | Arabic academy panel | RTL layout: title on right, close on left, 4 cards flow right-to-left (screenshot 02) | Same | PASS |
-| G14 | Switch back to English, open café | LTR, title, dashboard with Sales 6, Expenses 5, Profit 1 (screenshot 03) | Same | PASS |
+| G13 | Arabic academy panel | RTL layout: title on right, close on left, 4 cards flow right-to-left | Same | PASS |
+| G14 | Switch back to English, open café | LTR, title, dashboard with Sales 6, Expenses 5, Profit 1 | Same | PASS |
 
 ## Web logic tests (`cd web && npm test`)
 
