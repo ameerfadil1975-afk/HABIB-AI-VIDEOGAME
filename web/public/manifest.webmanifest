@@ -1,0 +1,15 @@
+{
+  "name": "HABIB AI World",
+  "short_name": "HABIB AI",
+  "description": "Learn. Create. Earn. A small 3D town where you study, run a café, and grow your skills.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#1b2a5c",
+  "theme_color": "#1b2a5c",
+  "lang": "en",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

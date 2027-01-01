@@ -399,6 +399,12 @@ function frame() {
   renderer.render(scene, camera);
 }
 
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => { /* offline install is optional */ });
+  });
+}
+
 Sync.restore();
 game.applyQuality();
 ui.openMenu();
