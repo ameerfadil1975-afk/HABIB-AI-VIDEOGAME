@@ -339,7 +339,7 @@ export function initUI(game) {
       orderCard.append(grid);
       orderCard.append(el('div', { class: 'btn-row' },
         el('button', { class: 'btn green', type: 'button', text: t('cafe.serve'), disabled: o.done < o.steps.length, onclick: () => {
-          const res = C.serveOrder(s, game.order);
+          const res = C.serveOrder(s, game.order, game.events);
           if (!res.ok) { ui.toast(res.reason === 'notDone' ? t('cafe.needOrderDone') : t('cafe.noOrder')); sfx.wrong(); return; }
           game.order = null;
           sfx.reward(); ui.toast(t('cafe.servedToast', { coins: res.revenue }) + (res.tip ? ' (+1 tip)' : ''), 'gold');
@@ -550,7 +550,7 @@ export function initUI(game) {
     }
     const soundSeg = el('div', { class: 'seg' },
       el('button', { type: 'button', class: settings.sound ? 'active' : '', text: t('settings.on'), onclick: () => { settings.sound = true; if (s) game.save(); game.applySound(); sfx.click(); ui.openSettings(); } }),
-      el('button', { type: 'button', class: !settings.sound ? 'active' : '', text: t('settings.off'), onclick: () => { settings.sound = false; if (s) game.save(); game.applySound(); ui.openSettings(); } }),
+      el('button', { type: 'button', class: !settings.sound ? 'active' : '', text: t('settings.off'), onclick: () => { settings.sound = false; if (s) game.save(); game.applySound(); sfx.click(); ui.openSettings(); } }),
     );
     const langSeg = el('div', { class: 'seg' },
       el('button', { type: 'button', class: lang === 'en' ? 'active' : '', text: 'English', onclick: () => { game.setLanguage('en'); if (s) { s.lang = 'en'; game.save(); } ui.openSettings(); ui.refreshHUD(); } }),
