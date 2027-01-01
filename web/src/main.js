@@ -105,6 +105,8 @@ const game = {
   // Sign-in and "Sync now": pull the cloud save; the newer copy wins. Push otherwise.
   async syncCloud() {
     if (!Sync.isSignedIn()) return false;
+    // Flush any push that failed earlier (offline queue) before pulling.
+    try { await Sync.retryPending(); } catch { /* ignore; pull still runs */ }
     let remote = null;
     try { remote = await Sync.pull(); } catch { remote = null; }
     if (!Sync.isSignedIn()) return false;
