@@ -116,6 +116,14 @@ create table if not exists public.ai_conversations (
   created_at timestamptz not null default now()
 );
 
+-- Optional cloud save for the web MVP. One row per user: the whole game snapshot as JSON.
+-- The client writes only its own row; this mirrors the device save, it does not grant rewards.
+create table if not exists public.player_saves (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  data jsonb not null,
+  updated_at timestamptz not null default now()
+);
+
 -- ---------- Row Level Security ----------
 alter table public.profiles enable row level security;
 alter table public.player_progress enable row level security;
@@ -130,6 +138,7 @@ alter table public.cafe_business enable row level security;
 alter table public.cafe_orders enable row level security;
 alter table public.cafe_inventory enable row level security;
 alter table public.ai_conversations enable row level security;
+alter table public.player_saves enable row level security;
 
 -- Profiles: owner can read and update the display fields.
 create policy "profiles_select_own" on public.profiles for select using (auth.uid() = id);
@@ -148,6 +157,10 @@ create policy "cafe_business_read_own" on public.cafe_business for select using 
 create policy "cafe_orders_read_own" on public.cafe_orders for select using (auth.uid() = user_id);
 create policy "cafe_inventory_read_own" on public.cafe_inventory for select using (auth.uid() = user_id);
 create policy "ai_conversations_read_own" on public.ai_conversations for select using (auth.uid() = user_id);
+-- Cloud save: the owner may read, insert and update only their own snapshot.
+create policy "player_saves_select_own" on public.player_saves for select using (auth.uid() = user_id);
+create policy "player_saves_insert_own" on public.player_saves for insert with check (auth.uid() = user_id);
+create policy "player_saves_update_own" on public.player_saves for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
 -- Currency is read-only for the client. Writes happen through the reward RPC or service role.
 create policy "currency_read_own" on public.player_currency for select using (auth.uid() = user_id);
