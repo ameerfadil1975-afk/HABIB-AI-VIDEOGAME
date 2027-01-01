@@ -6,6 +6,7 @@ import * as S from './game/state.js';
 import { initUI } from './ui.js';
 import { t, setLang, applyDir } from './i18n.js';
 import { setSound, sfx } from './game/sfx.js';
+import * as Sync from './sync.js';
 
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -34,6 +35,7 @@ let cheerTimer = 0;
 let talking = false;
 let offlineToastShown = false;
 let fade = 1;
+let syncTimer = null;
 
 const game = {
   state: null,
@@ -46,7 +48,7 @@ const game = {
   zoneNear: null,
 
   setMode(m) { game.mode = m; if (m !== 'playing') { game.zoneNear = null; game.ui.updatePrompt(null); } },
-  save() { if (game.state) S.saveState(game.state); },
+  save() { if (game.state) { S.saveState(game.state); game.syncSoon(); } },
   setTalking(v) { talking = !!v; },
   cheer() { cheerTimer = 2.2; },
   jump() { if (game.mode === 'playing' && grounded) { vy = 7.4; grounded = false; sfx.jump(); } },
@@ -78,6 +80,41 @@ const game = {
     S.checkProgress(game.state, game.events);
     S.saveState(game.state);
     game.ui.refreshHUD();
+    game.syncSoon();
+  },
+
+  // Cloud sync is optional. It only runs when the player is signed in to Supabase.
+  syncSoon() {
+    if (!Sync.isSignedIn()) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(async () => {
+      if (!game.state) return;
+      const res = await Sync.push(game.state);
+      if (!res.ok) game.ui.toast(t('toast.syncFailed'));
+    }, 2000);
+  },
+
+  // Sign-in and "Sync now": pull the cloud save; the newer copy wins. Push otherwise.
+  async syncCloud() {
+    if (!Sync.isSignedIn()) return false;
+    let remote = null;
+    try { remote = await Sync.pull(); } catch { remote = null; }
+    const local = game.state || S.loadState();
+    if (remote && Sync.chooseNewest(local, remote) === 'remote') {
+      S.saveState(remote);
+      const restored = S.loadState();
+      if (restored) {
+        game.beginSession(restored, false);
+        game.ui.toast(t('toast.syncPulled'), 'gold');
+        return true;
+      }
+    }
+    if (local) {
+      const res = await Sync.push(local);
+      if (res.ok) game.ui.toast(t('toast.syncPushed'), 'gold');
+      return res.ok;
+    }
+    return false;
   },
 
   onChatMessage(res) {
@@ -371,6 +408,7 @@ function frame() {
 }
 
 // ---------- Boot ----------
+Sync.restore();
 game.applyQuality();
 ui.openMenu();
 document.getElementById('loading').classList.add('hidden');
@@ -380,6 +418,7 @@ frame();
 window.addEventListener('pagehide', () => {
   if (game.state) {
     game.state.pos = { x: playerPos.x, z: playerPos.z };
-    game.save();
+    S.saveState(game.state);
+    if (Sync.isSignedIn()) Sync.push(game.state);
   }
 });
