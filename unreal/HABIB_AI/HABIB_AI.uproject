@@ -1,0 +1,20 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.6",
+  "Category": "Education",
+  "Description": "HABIB AI - 3D educational life simulation and adventure game (HABIB World).",
+  "Modules": [
+    {
+      "Name": "HABIB_AI",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    }
+  ],
+  "Plugins": [
+    { "Name": "EnhancedInput", "Enabled": true },
+    { "Name": "HTTP", "Enabled": true },
+    { "Name": "Json", "Enabled": true },
+    { "Name": "JsonUtilities", "Enabled": true },
+    { "Name": "MobilePatchingUtils", "Enabled": true }
+  ]
+}
