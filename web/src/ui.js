@@ -5,6 +5,7 @@ import { LABS, generateQuestions, REWARDS } from './game/academy.js';
 import * as C from './game/cafe.js';
 import { askHabib } from './game/ai.js';
 import { sfx } from './game/sfx.js';
+import * as Sync from './sync.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -556,11 +557,70 @@ export function initUI(game) {
       el('button', { type: 'button', class: lang === 'en' ? 'active' : '', text: 'English', onclick: () => { game.setLanguage('en'); if (s) { s.lang = 'en'; game.save(); } ui.openSettings(); ui.refreshHUD(); } }),
       el('button', { type: 'button', class: lang === 'ar' ? 'active' : '', text: 'العربية', onclick: () => { game.setLanguage('ar'); if (s) { s.lang = 'ar'; game.save(); } ui.openSettings(); ui.refreshHUD(); } }),
     );
+    // Account and cloud sync (optional). The game works without it.
+    const accountBox = el('div', { class: 'card' });
+    const paintAccount = () => {
+      accountBox.innerHTML = '';
+      const st = Sync.getStatus();
+      const user = Sync.getUser();
+      accountBox.append(el('h3', { text: t('sync.title') }));
+      accountBox.append(el('p', { text: t('sync.status.' + st) }));
+      if (st === 'synced' && Sync.getLastSyncAt()) {
+        accountBox.append(el('p', { class: 'tiny', text: t('sync.syncedAt', { time: new Date(Sync.getLastSyncAt()).toLocaleTimeString() }) }));
+      }
+      if (st === 'error' && Sync.getLastError()) accountBox.append(el('p', { class: 'tiny', text: Sync.getLastError() }));
+      if (!Sync.isConfigured) { accountBox.append(el('p', { class: 'tiny', text: t('sync.notConfigured') })); return; }
+      if (user) {
+        accountBox.append(el('p', { class: 'tiny', text: user.email || user.id }));
+        accountBox.append(el('div', { class: 'btn-row' },
+          el('button', { class: 'btn small', type: 'button', text: t('sync.now'), onclick: async () => {
+            sfx.click();
+            await game.syncCloud();
+            paintAccount();
+          } }),
+          el('button', { class: 'btn small ghost', type: 'button', text: t('sync.signOut'), onclick: async () => {
+            sfx.click();
+            await Sync.signOut();
+            paintAccount();
+          } }),
+        ));
+        return;
+      }
+      const emailInput = el('input', { class: 'name-input', type: 'email', placeholder: t('sync.email'), autocomplete: 'email' });
+      const passInput = el('input', { class: 'name-input', type: 'password', placeholder: t('sync.password'), autocomplete: 'current-password' });
+      const msg = el('p', { class: 'tiny' });
+      const run = async (mode) => {
+        const email = emailInput.value.trim();
+        const password = passInput.value;
+        if (!email || password.length < 6) { msg.textContent = t('sync.needFields'); return; }
+        msg.textContent = t('sync.working');
+        try {
+          if (mode === 'up') {
+            const r = await Sync.signUp(email, password);
+            if (r.confirm) { msg.textContent = t('sync.confirmEmail'); return; }
+          } else {
+            await Sync.signIn(email, password);
+          }
+          await game.syncCloud();
+          paintAccount();
+        } catch (err) {
+          msg.textContent = t('sync.failed') + ' ' + String((err && err.message) || err);
+        }
+      };
+      accountBox.append(el('p', { class: 'tiny', text: t('sync.note') }), emailInput, passInput,
+        el('div', { class: 'btn-row' },
+          el('button', { class: 'btn small', type: 'button', text: t('sync.signIn'), onclick: () => run('in') }),
+          el('button', { class: 'btn small ghost', type: 'button', text: t('sync.signUp'), onclick: () => run('up') }),
+        ), msg);
+    };
+    paintAccount();
+
     const confirmWrap = el('div');
     const body = el('div', {},
       el('div', { class: 'section-title', text: t('settings.language') }), langSeg,
       el('div', { class: 'section-title', text: t('settings.quality') }), qualitySeg,
       el('div', { class: 'section-title', text: t('settings.sound') }), soundSeg,
+      el('div', { class: 'section-title', text: t('sync.title') }), accountBox,
       el('div', { class: 'section-title', text: t('settings.reset') }),
       el('button', { class: 'btn small ghost', type: 'button', text: t('settings.reset'), onclick: () => {
         confirmWrap.innerHTML = '';
