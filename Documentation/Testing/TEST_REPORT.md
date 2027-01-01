@@ -35,8 +35,6 @@ Result: **7 / 7 passed**.
 | G13 | Arabic academy panel | RTL layout: title on right, close on left, 4 cards flow right-to-left (screenshot 02) | Same | PASS |
 | G14 | Switch back to English, open café | LTR, title, dashboard with Sales 6, Expenses 5, Profit 1 (screenshot 03) | Same | PASS |
 
-Screenshots: [`01-town-hud-ar.png`](screenshots/01-town-hud-ar.png), [`02-academy-ar.png`](screenshots/02-academy-ar.png), [`03-cafe-en.png`](screenshots/03-cafe-en.png).
-
 ## Web logic tests (`cd web && npm test`)
 
 | # | Test | Expected | Actual | Result |
