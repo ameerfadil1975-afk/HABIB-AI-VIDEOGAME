@@ -331,7 +331,7 @@ export function initUI(game) {
             sfx.wrong();
           } else sfx.click();
           game.progress(); renderCafe();
-        } },
+        } }),
           el('span', { class: 'e', text: C.INGREDIENT_EMOJI[id] }),
           el('span', { text: C.ingredientName(id, lang) }),
           el('span', { class: 'tiny', style: 'margin:0', text: 'x' + count }),
@@ -674,7 +674,7 @@ export function initUI(game) {
     const btnSettings = $('btn-settings');
     if (btnSettings) btnSettings.addEventListener('click', () => { sfx.click(); ui.openSettings(); });
     btnInteract.addEventListener('click', () => game.interact());
-    $('btn-jump').addEventListener('click', () => game.jump();
+    $('btn-jump').addEventListener('click', () => game.jump());
   };
 
   return ui;
