@@ -1,28 +1,8 @@
-import { t, getLang, applyDir } from './i18n.js';
+import { t, getLang } from './i18n.js';
 import * as S from './game/state.js';
 import { sfx } from './game/sfx.js';
 import * as Sync from './sync.js';
-
-const $ = (id) => document.getElementById(id);
-
-function el(tag, props = {}, ...kids) {
-  const n = document.createElement(tag);
-  for (const [k, v] of Object.entries(props || {})) {
-    if (v == null || v === false) continue;
-    if (k === 'class') n.className = v;
-    else if (k === 'text') n.textContent = v;
-    else if (k.startsWith('on') && typeof v === 'function') n.addEventListener(k.slice(2), v);
-    else if (k === 'disabled' || k === 'checked') { if (v) n.setAttribute(k, ''); }
-    else n.setAttribute(k, v);
-  }
-  const add = (kid) => {
-    if (kid == null || kid === false) return;
-    if (Array.isArray(kid)) { kid.forEach(add); return; }
-    n.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
-  };
-  kids.forEach(add);
-  return n;
-}
+import { $, el } from './dom.js';
 
 export function initProfile(game, ui) {
   // ---------- Profile ----------
