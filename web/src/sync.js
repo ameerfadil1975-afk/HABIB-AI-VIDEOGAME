@@ -265,9 +265,9 @@ function clearRetryTimer() {
 }
 
 export async function claimMissionReward(missionId) {
-  if (!isSignedIn() || !isConfigured) return null;
+  if (!isSignedIn() || !isConfigured) return { claimed: false, reward: null, reason: 'signed-out' };
   const id = String(missionId || '').trim();
-  if (!id) return null;
+  if (!id) return { claimed: false, reward: null, reason: 'missing_id' };
   try { await refreshIfNeeded(); } catch { /* try anyway */ }
   try {
     const res = await fetch(`${URL_BASE}/functions/v1/sync-progress`, {
@@ -279,11 +279,16 @@ export async function claimMissionReward(missionId) {
       },
       body: JSON.stringify({ mission_id: id }),
     });
-    if (!res.ok) return null;
-    const data = await res.json().catch(() => null);
-    return (data && data.reward) || null;
+    let data = null;
+    try { data = await res.json(); } catch { /* no body */ }
+    if (res.ok) {
+      return { claimed: true, reward: (data && data.reward) || null, reason: 'ok' };
+    }
+    const msg = String((data && (data.error || data.message)) || '');
+    if (/already_claimed/i.test(msg)) return { claimed: false, reward: null, reason: 'already_claimed' };
+    return { claimed: false, reward: null, reason: 'rejected' };
   } catch {
-    return null;
+    return { claimed: false, reward: null, reason: 'network' };
   }
 }
 

@@ -228,7 +228,7 @@ export function initUI(game) {
     ui.openPanel({ title: t(labState.lab.nameKey), sub: t('academy.title'), body });
   }
 
-  function finishLab() {
+  async function finishLab() {
     const lab = labState.lab;
     const passed = labState.correct >= REWARDS.need;
     const first = game.state.labs[lab.id] === 0;
@@ -240,11 +240,29 @@ export function initUI(game) {
       if (first) {
         game.state.labs[lab.id] = 1;
         game.state.skills[lab.id] += 1;
+        // Assessment reward is always granted locally (offline-first).
         S.addXp(game.state, REWARDS.xp, game.events);
         S.addCoins(game.state, REWARDS.coins);
+
+        const mission = S.allMissions().find((m) => m.id === 'm_' + lab.id);
+        if (Sync.isSignedIn() && mission) {
+          const result = await Sync.claimMissionReward('m_' + lab.id);
+          if (result.claimed) {
+            // Server accepted: grant the mission reward locally (same amount)
+            // and mark the mission done so checkProgress does not grant it again.
+            S.addXp(game.state, mission.xp, game.events);
+            S.addCoins(game.state, mission.coins);
+            if (game.events) game.events.emit('mission', { name: S.missionLabel(mission), xp: mission.xp, coins: mission.coins });
+            if (!game.state.missionsDone.includes(mission.id)) game.state.missionsDone.push(mission.id);
+          } else if (result.reason === 'network') {
+            // Offline fallback: let checkProgress grant the mission reward locally.
+          } else {
+            // Already claimed or rejected: do not grant again; mark done to skip.
+            if (!game.state.missionsDone.includes(mission.id)) game.state.missionsDone.push(mission.id);
+          }
+        }
       }
       game.progress();
-      if (first && Sync.isSignedIn()) { Sync.claimMissionReward('m_' + lab.id).catch(() => { /* server claim is best-effort */ }); }
       if (first) { sfx.reward(); game.cheer(); }
       body.append(el('p', { class: 'panel-sub', style: 'font-size:15px', text: t('academy.pass') }));
       body.append(el('div', { class: 'card', style: 'margin-top:10px' },
