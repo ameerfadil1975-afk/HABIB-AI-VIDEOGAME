@@ -87,6 +87,7 @@ newer save wins after a change on a second device.
 | Default location save not updated while walking | Save only on progress events | Save position on `pagehide` | Added (not re-run after change) |
 | Café showed key `cafe.day` and repeated "Inventory" heading | Missing translation key; duplicate header | Added key; removed duplicate heading | Fixed, retested (G16) |
 | Console showed 404 on every page load | No favicon | Added `web/public/favicon.svg` and icon link | Fixed, console clean on reload |
+| Sign-out showed a false "sync failed" toast | A queued cloud push (2 s debounce) ran after the session ended | `game.cancelSyncSoon()` clears the timer on sign-out; the timer callback also stops when no session is active; the toast shows only for a real failure | Fixed in `094d165` / `8c763c6`, CI green; not run in a browser (needs Supabase credentials) |
 
 ## Not tested / not possible here
 
@@ -97,6 +98,7 @@ newer save wins after a change on a second device.
 | WebGPU / WASM browser build | Requires Unreal Engine web target; web MVP uses WebGL |
 | Supabase RLS and RPC against a live project | No Supabase credentials available |
 | Sign-in and cloud save sync against a live Supabase project | No Supabase credentials available |
+| Sign-out timer fix in a browser | Needs a signed-in Supabase session; code check and CI only |
 | LLM provider path with a real key | No key configured; covered by mocked unit tests only |
 | Audio output | Headless browser; sound code paths run without error |
 | Long-session performance / memory on mobile hardware | Needs physical devices |
