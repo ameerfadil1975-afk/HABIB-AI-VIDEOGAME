@@ -149,6 +149,19 @@ test('cloud sync picks the newer save and is off without config', () => {
   assert.equal(isConfigured, false); // no VITE_SUPABASE_* values in the test environment
 });
 
+test('sync queue is empty without a session', async () => {
+  const Sync = await import('../src/sync.js');
+  assert.equal(Sync.hasPending(), false);
+  assert.equal(await Sync.retryPending(), false);
+});
+
+test('sync auth helpers require configuration', async () => {
+  const Sync = await import('../src/sync.js');
+  await assert.rejects(() => Sync.resetPassword('a@b.com'), /sync_not_configured/);
+  await assert.rejects(() => Sync.resendConfirmation('a@b.com'), /sync_not_configured/);
+  assert.equal(await Sync.updateDisplayName('name'), false);
+});
+
 test('a save records the time it was written', () => {
   const s = S.defaultState();
   assert.equal(s.updatedAt, 0);
