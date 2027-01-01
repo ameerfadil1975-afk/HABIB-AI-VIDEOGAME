@@ -10,12 +10,18 @@ export const isConfigured = Boolean(URL_BASE && ANON_KEY);
 
 const SESSION_KEY = 'habib-ai-session-v1';
 const TABLE = 'player_saves';
+const PENDING_KEY = 'habib-ai-pending-sync-v1';
 
 let session = null;
 let status = isConfigured ? 'signed-out' : 'off';
 let lastSyncAt = 0;
 let lastError = '';
 let listeners = [];
+
+// Retry state for pushes that failed because of the network.
+let retryTimer = null;
+let retryDelay = 5000;
+const MAX_RETRY_DELAY = 60000;
 
 // Pure helper: pick the newer of two saves (by updatedAt). Ties keep the local save.
 // The same rule as the server-side sync design: newest timestamp wins.
@@ -33,6 +39,9 @@ export function getLastError() { return lastError; }
 export function isSignedIn() { return Boolean(session && session.access_token && session.user && session.user.id); }
 export function getUser() {
   return session && session.user ? { id: session.user.id, email: session.user.email || '' } : null;
+}
+export function hasPending() {
+  try { return Boolean(localStorage.getItem(PENDING_KEY)); } catch { return false; }
 }
 
 // Listen for status changes. Returns a function that removes the listener.
@@ -55,6 +64,15 @@ function writeSession(value) {
     if (value) localStorage.setItem(SESSION_KEY, JSON.stringify(value));
     else localStorage.removeItem(SESSION_KEY);
   } catch { /* storage may be disabled; the session then lasts for this page only */ }
+}
+function readPending() {
+  try { const raw = localStorage.getItem(PENDING_KEY); return raw ? JSON.parse(raw) : null; } catch { return null; }
+}
+function writePending(value) {
+  try {
+    if (value) localStorage.setItem(PENDING_KEY, JSON.stringify(value));
+    else localStorage.removeItem(PENDING_KEY);
+  } catch { /* storage may be disabled */ }
 }
 
 // Restore a saved session on page load (synchronous: only reads localStorage).
@@ -152,19 +170,62 @@ export async function signOut() {
   }
   session = null;
   writeSession(null);
+  // Drop any pending push so the next account never uploads this user's save.
+  clearRetryTimer();
+  writePending(null);
   setStatus(isConfigured ? 'signed-out' : 'off');
+}
+
+export async function resetPassword(email) {
+  if (!isConfigured) throw new Error('sync_not_configured');
+  await authFetch('recover', { method: 'POST', body: JSON.stringify({ email }) });
+  return true;
+}
+
+export async function resendConfirmation(email) {
+  if (!isConfigured) throw new Error('sync_not_configured');
+  await authFetch('resend', { method: 'POST', body: JSON.stringify({ type: 'signup', email }) });
+  return true;
 }
 
 // Download the cloud save for the signed-in user, or null when there is none yet.
 export async function pull() {
   if (!isSignedIn()) return null;
-  const rows = await restFetch(`${TABLE}?user_id=eq.${encodeURIComponent(session.user.id)}&select=data`);
-  if (!Array.isArray(rows) || !rows.length) return null;
-  return rows[0].data || null;
+  try {
+    const rows = await restFetch(`${TABLE}?user_id=eq.${encodeURIComponent(session.user.id)}&select=data`);
+    if (!Array.isArray(rows) || !rows.length) return null;
+    return rows[0].data || null;
+  } catch (err) {
+    const msg = friendlyError(err);
+    setStatus('error', msg);
+    throw err;
+  }
+}
+
+function friendlyError(err) {
+  const raw = String((err && err.message) || err);
+  if (err instanceof TypeError) return 'Network error. Your progress is saved on this device.';
+  if (/rest_5\d\d/.test(raw)) return 'The server is not reachable right now. Try again later.';
+  if (/paused/i.test(raw)) return 'The cloud project is paused. Resume it in Supabase, then try again.';
+  return raw;
 }
 
 // Upload the current save. One row per user; a later save replaces it.
+// On a network failure the save is queued and retried later.
 export async function push(state) {
+  const result = await doPush(state);
+  if (result.ok) {
+    writePending(null);
+    clearRetryTimer();
+    retryDelay = 5000;
+  } else if (result.reason === 'failed' || result.reason === 'network') {
+    writePending(state);
+    scheduleRetry();
+  }
+  return result;
+}
+
+async function doPush(state) {
   if (!isSignedIn()) return { ok: false, reason: 'signed-out' };
   if (!state) return { ok: false, reason: 'no-save' };
   setStatus('syncing');
@@ -178,7 +239,56 @@ export async function push(state) {
     setStatus('synced');
     return { ok: true };
   } catch (err) {
-    setStatus('error', String((err && err.message) || err));
-    return { ok: false, reason: 'failed' };
+    const network = err instanceof TypeError;
+    const msg = friendlyError(err);
+    setStatus('error', msg);
+    return { ok: false, reason: network ? 'network' : 'failed' };
   }
+}
+
+// Retry a queued push. Called on a timer, on "online", and on "Sync now".
+export async function retryPending() {
+  if (!isSignedIn()) { writePending(null); clearRetryTimer(); return false; }
+  const pending = readPending();
+  if (!pending) return false;
+  const result = await doPush(pending);
+  if (result.ok) {
+    writePending(null);
+    clearRetryTimer();
+    retryDelay = 5000;
+    return true;
+  }
+  scheduleRetry();
+  return false;
+}
+
+function scheduleRetry() {
+  if (retryTimer) return;
+  retryTimer = setTimeout(async () => {
+    retryTimer = null;
+    await retryPending();
+  }, retryDelay);
+  retryDelay = Math.min(retryDelay * 2, MAX_RETRY_DELAY);
+}
+
+function clearRetryTimer() {
+  if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+  retryDelay = 5000;
+}
+
+// Update the signed-in user's display name in the profiles table.
+export async function updateDisplayName(name) {
+  if (!isSignedIn()) return false;
+  const trimmed = String(name || '').trim().slice(0, 24);
+  await restFetch(`profiles?id=eq.${encodeURIComponent(session.user.id)}`, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({ display_name: trimmed || null, updated_at: new Date().toISOString() }),
+  });
+  return true;
+}
+
+// Kick off a retry when the browser comes back online.
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => { retryPending(); });
 }
