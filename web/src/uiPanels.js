@@ -6,7 +6,6 @@ import { sfx } from './game/sfx.js';
 import { $, el } from './dom.js';
 
 export function initPanels(game, ui) {
-  // ---------- Café ----------
   function renderCafe() {
     const s = game.state;
     const lang = getLang();
@@ -20,7 +19,6 @@ export function initPanels(game, ui) {
       } }),
     );
 
-    // Order card
     const orderCard = el('div', { class: 'card' });
     if (!game.order) {
       orderCard.append(el('h3', { text: t('cafe.menuTitle') }));
@@ -75,7 +73,6 @@ export function initPanels(game, ui) {
       ));
     }
 
-    // Dashboard
     const d = C.dashboard(s);
     const statGrid = el('div', { class: 'stat-grid' },
       el('div', { class: 'stat' }, el('div', { class: 'k', text: t('cafe.sales') }), el('div', { class: 'v', text: d.sales + ' 🪙' })),
@@ -108,7 +105,6 @@ export function initPanels(game, ui) {
       expandWrap.append(el('p', { class: 'tiny', text: '✓ ' + t('cafe.expandDesc') }));
     }
 
-    // Inventory
     const invCard = el('div', { class: 'card' });
     invCard.append(el('h3', { text: t('cafe.inventory') }));
     for (const id of Object.keys(C.INGREDIENT_NAMES)) {
@@ -133,7 +129,6 @@ export function initPanels(game, ui) {
   }
   ui.openCafe = () => renderCafe();
 
-  // ---------- HABIB AI chat ----------
   ui.openChat = () => {
     const lang = getLang();
     const history = game.chatHistory;
@@ -167,6 +162,7 @@ export function initPanels(game, ui) {
       const res = await askHabib(msg, lang, prior, { cafeServed: game.state.cafe.served });
       typing.remove();
       history.push({ role: 'assistant', text: res.reply, source: res.source });
+      if (history.length > 40) history.splice(0, history.length - 40);
       game.onChatMessage(res);
       renderLog();
       busy = false; sendBtn.disabled = false; input.focus();
@@ -195,7 +191,6 @@ export function initPanels(game, ui) {
     setTimeout(() => { try { input.focus(); } catch { /* ignore */ } }, 50);
   };
 
-  // ---------- Home ----------
   ui.openHome = () => {
     const s = game.state;
     const body = el('div', {},

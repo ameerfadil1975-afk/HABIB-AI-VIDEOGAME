@@ -5,7 +5,6 @@ import * as Sync from './sync.js';
 import { $, el } from './dom.js';
 
 export function initProfile(game, ui) {
-  // ---------- Profile ----------
   ui.openProfile = () => {
     const s = game.state || S.loadState() || S.defaultState();
     const editing = !!game.state;
@@ -41,7 +40,6 @@ export function initProfile(game, ui) {
     ui.openPanel({ title: t('profile.title'), sub: t('app.tagline'), body });
   };
 
-  // ---------- Achievements ----------
   ui.openAchievements = () => {
     const s = game.state || S.loadState() || S.defaultState();
     const list = el('div', { class: 'ach-list' });
@@ -59,7 +57,6 @@ export function initProfile(game, ui) {
     ui.openPanel({ title: t('ach.title'), sub: `${s.achievements.length} / ${S.allAchievements().length}`, body: list });
   };
 
-  // ---------- Settings ----------
   ui.openSettings = () => {
     const s = game.state;
     const settings = s ? s.settings : { quality: 'medium', sound: true };
@@ -78,7 +75,6 @@ export function initProfile(game, ui) {
       el('button', { type: 'button', class: lang === 'en' ? 'active' : '', text: 'English', onclick: () => { game.setLanguage('en'); if (s) { s.lang = 'en'; game.save(); } ui.openSettings(); ui.refreshHUD(); } }),
       el('button', { type: 'button', class: lang === 'ar' ? 'active' : '', text: 'العربية', onclick: () => { game.setLanguage('ar'); if (s) { s.lang = 'ar'; game.save(); } ui.openSettings(); ui.refreshHUD(); } }),
     );
-    // Account and cloud sync (optional). The game works without it.
     const accountBox = el('div', { class: 'card' });
     const paintAccount = () => {
       accountBox.innerHTML = '';
@@ -164,12 +160,51 @@ export function initProfile(game, ui) {
     };
     paintAccount();
 
+    const fileInput = el('input', { type: 'file', accept: 'application/json,.json', style: 'display:none' });
+    fileInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (!data || typeof data.level !== 'number' || !data.settings) throw new Error('bad');
+        if (!confirm(t('settings.importConfirm'))) { e.target.value = ''; return; }
+        S.saveState(data);
+        const restored = S.loadState();
+        if (restored) {
+          if (game.state) game.beginSession(restored, false);
+          else game.beginSession(restored, false);
+        }
+      } catch (err) {
+        ui.toast(t('settings.importFailed'));
+      }
+      e.target.value = '';
+    });
+
     const confirmWrap = el('div');
     const body = el('div', {},
       el('div', { class: 'section-title', text: t('settings.language') }), langSeg,
       el('div', { class: 'section-title', text: t('settings.quality') }), qualitySeg,
       el('div', { class: 'section-title', text: t('settings.sound') }), soundSeg,
       el('div', { class: 'section-title', text: t('sync.title') }), accountBox,
+      el('div', { class: 'section-title', text: t('settings.backup') }),
+      el('div', { class: 'btn-row' },
+        el('button', { class: 'btn small', type: 'button', text: t('settings.export'), onclick: () => {
+          const state = game.state || S.loadState();
+          if (!state) { ui.toast(t('settings.importFailed')); return; }
+          const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'habib-save-' + new Date().toISOString().slice(0, 10) + '.json';
+          document.body.appendChild(a); a.click(); a.remove();
+          URL.revokeObjectURL(url);
+          sfx.click();
+          ui.toast(t('settings.exported'));
+        } }),
+        el('button', { class: 'btn small ghost', type: 'button', text: t('settings.import'), onclick: () => fileInput.click() }),
+      ),
+      fileInput,
       el('div', { class: 'section-title', text: t('settings.reset') }),
       el('button', { class: 'btn small ghost', type: 'button', text: t('settings.reset'), onclick: () => {
         confirmWrap.innerHTML = '';

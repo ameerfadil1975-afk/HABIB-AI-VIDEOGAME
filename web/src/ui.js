@@ -3,6 +3,7 @@ import { t, getLang, applyDir } from './i18n.js';
 import * as S from './game/state.js';
 import { LABS, generateQuestions, REWARDS } from './game/academy.js';
 import { sfx } from './game/sfx.js';
+import * as Sync from './sync.js';
 import { $, el } from './dom.js';
 import { initPanels } from './uiPanels.js';
 import { initProfile } from './uiProfile.js';
@@ -13,20 +14,19 @@ export function initUI(game) {
   const hudEl = $('hud');
   const panelWrap = $('panel-wrap');
   const panelEl = $('panel');
+  panelEl.tabIndex = -1;
   const toastsEl = $('toasts');
   const promptEl = $('hud-prompt');
   const btnInteract = $('btn-interact');
   const minimap = $('minimap');
   let panelOnClose = null;
 
-  // ---------- Toasts ----------
   ui.toast = (msg, kind = '') => {
     const node = el('div', { class: 'toast ' + kind, text: msg });
     toastsEl.append(node);
     setTimeout(() => node.remove(), 3600);
   };
 
-  // ---------- HUD ----------
   ui.refreshHUD = () => {
     const s = game.state;
     if (!s) return;
@@ -64,7 +64,6 @@ export function initUI(game) {
     const px = (wx) => W / 2 + wx * k;
     const pz = (wz) => W / 2 + wz * k;
     const cols = { academy: '#2f66f0', cafe: '#e0743f', ai: '#1f9fd8', home: '#9c4f64' };
-    // plaza
     g.fillStyle = '#ecd9b0'; g.beginPath(); g.arc(px(0), pz(0), 11 * k, 0, Math.PI * 2); g.fill();
     for (const zn of game.worldZones) {
       g.fillStyle = cols[zn.kind] || '#555';
@@ -75,8 +74,9 @@ export function initUI(game) {
     g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke();
   };
 
-  // ---------- Panel plumbing ----------
+  let lastFocus = null;
   ui.openPanel = ({ title, sub, body, onClose = null }) => {
+    lastFocus = document.activeElement;
     panelEl.innerHTML = '';
     panelOnClose = onClose;
     const head = el('div', { class: 'panel-head' },
@@ -86,6 +86,7 @@ export function initUI(game) {
     panelEl.append(head, body);
     panelWrap.classList.remove('hidden');
     panelEl.scrollTop = 0;
+    requestAnimationFrame(() => { try { panelEl.focus(); } catch { /* ignore */ } });
     if (game.mode === 'playing') game.setMode('panel');
   };
 
@@ -96,9 +97,10 @@ export function initUI(game) {
     const cb = panelOnClose; panelOnClose = null;
     if (game.mode === 'panel') game.setMode('playing');
     if (cb) cb();
+    if (lastFocus && typeof lastFocus.focus === 'function') { try { lastFocus.focus(); } catch { /* ignore */ } }
+    lastFocus = null;
   };
 
-  // ---------- Main menu ----------
   ui.openMenu = () => {
     const hasSave = !!S.loadState();
     applyDir();
@@ -141,7 +143,6 @@ export function initUI(game) {
     ui.toast(next === 'ar' ? 'تم تغيير اللغة إلى العربية.' : 'Language set to English.');
   };
 
-  // ---------- Academy ----------
   function academyBody() {
     const wrap = el('div', { class: 'grid-2' });
     for (const lab of LABS) {
@@ -240,6 +241,7 @@ export function initUI(game) {
         S.addCoins(game.state, REWARDS.coins);
       }
       game.progress();
+      if (first && Sync.isSignedIn()) { Sync.claimMissionReward('m_' + lab.id).catch(() => { /* server claim is best-effort */ }); }
       if (first) { sfx.reward(); game.cheer(); }
       body.append(el('p', { class: 'panel-sub', style: 'font-size:15px', text: t('academy.pass') }));
       body.append(el('div', { class: 'card', style: 'margin-top:10px' },
@@ -256,10 +258,9 @@ export function initUI(game) {
         el('button', { class: 'btn ghost', type: 'button', text: t('academy.done'), onclick: () => { sfx.click(); openAcademy(); } }),
       ));
     }
-    ui.openPanel({ title: t(lab.nameKey), sub: t('academy.title'), body });
+    ui.openPanel({ title: t(labState.lab.nameKey), sub: t('academy.title'), body });
   }
 
-  // Read-only hook for QA scripts.
   ui.getLabState = () => labState;
 
   ui.wireHUD = () => {
