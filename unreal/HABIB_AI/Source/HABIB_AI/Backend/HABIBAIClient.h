@@ -3,7 +3,6 @@
 #include "CoreMinimal.h"
 #include "UObject/Object.h"
 #include "HABIBAIClient.generated.h"
-;
 
 /**
  * Provider-independent client for the HABIB AI backend.
