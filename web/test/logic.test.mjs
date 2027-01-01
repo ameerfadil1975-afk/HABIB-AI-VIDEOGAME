@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as S from '../src/game/state.js';
 import { generateQuestions, LABS, REWARDS } from '../src/game/academy.js';
 import * as C from '../src/game/cafe.js';
+import { chooseNewest, isConfigured } from '../src/sync.js';
 
 test('every lab generates 3 valid bilingual questions', () => {
   for (const lab of LABS) {
@@ -137,4 +138,21 @@ test('café rejects unknown products and ingredients', () => {
   assert.equal(C.restock(s, 'foo').reason, 'unknownItem');
   assert.equal(s.cafe.inventory.foo, undefined);
   assert.equal(s.coins, 30);
+});
+
+test('cloud sync picks the newer save and is off without config', () => {
+  assert.equal(chooseNewest({ updatedAt: 100 }, null), 'local');
+  assert.equal(chooseNewest(null, { updatedAt: 100 }), 'remote');
+  assert.equal(chooseNewest({ updatedAt: 200 }, { updatedAt: 100 }), 'local');
+  assert.equal(chooseNewest({ updatedAt: 100 }, { updatedAt: 200 }), 'remote');
+  assert.equal(chooseNewest({ updatedAt: 100 }, { updatedAt: 100 }), 'local');
+  assert.equal(isConfigured, false); // no VITE_SUPABASE_* values in the test environment
+});
+
+test('a save records the time it was written', () => {
+  const s = S.defaultState();
+  assert.equal(s.updatedAt, 0);
+  s.updatedAt = -1;
+  S.saveState(s);
+  assert.ok(s.updatedAt > 1000000000000); // a real millisecond timestamp
 });

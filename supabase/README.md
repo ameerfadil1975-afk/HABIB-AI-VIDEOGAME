@@ -12,7 +12,8 @@
 
 | Data | Client access | Server access |
 | --- | --- | --- |
-| Profile, settings, inventory, progress, position | read/write own rows (RLS) | service role |
+| Profile, settings, inventory | read/write own rows (RLS) | service role |
+| `player_progress`, `player_saves` | `player_progress`: read own row only. `player_saves`: read/write own row (cloud save) | service role |
 | `player_currency` | read own row only | RPC `claim_mission_reward` or service role |
 | `mission_progress`, `learning_progress`, `achievements`, `cafe_*` | read own rows only | RPC / Edge Function |
 | `missions` catalogue | read all | service role |
@@ -23,10 +24,23 @@ RLS is enabled on every table. A client cannot grant itself coins, mission rewar
 ## Offline-first strategy (current MVP)
 
 The MVP saves to `localStorage` (key `habib-ai-save-v1`) so all core gameplay works with no network.
-When authentication is added, the client will push the local snapshot to `sync-progress` on connect and pull the
-server snapshot on start; conflicts resolve in favour of the server for currency and rewards, and the client for position.
+
+**Optional cloud sync (web MVP):** when `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set, Settings shows an
+Account section. The player can create an account or sign in with email and password. The client then:
+
+- keeps `localStorage` as the primary save and pushes the whole snapshot to `player_saves` about 2 seconds after
+  each save (and when the page closes),
+- on sign-in or "Sync now", pulls the cloud snapshot and keeps the copy with the newer `updatedAt` timestamp
+  (ties keep the device save),
+- shows the sync status in Settings, and a toast when sync fails.
+
+The client code is in `web/src/sync.js`. It uses plain `fetch` against the Supabase REST API, with no extra dependency.
+The cloud snapshot is a mirror of the device save owned by the player. Server-authoritative rewards remain the job
+of the RPC and Edge Function, not of this mirror.
 
 ## Status
 
-Schema and RPC are written but **not executed** against a live Supabase project yet: this environment has no Supabase
-credentials. Run `schema.sql` and test the RLS policies with two users before enabling sync in the client.
+Schema (including `player_saves`) and RPC are written but **not executed** against a live Supabase project yet, and the
+sign-in and sync flow has not been run against a real project: this environment has no Supabase credentials.
+Run `schema.sql`, enable the Email provider, and test with two users (each must see only their own save) before you
+rely on sync.
