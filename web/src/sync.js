@@ -18,7 +18,7 @@ let lastSyncAt = 0;
 let lastError = '';
 let listeners = [];
 
-const retryTimer = null;
+let retryTimer = null;
 let retryDelay = 5000;
 const MAX_RETRY_DELAY = 60000;
 
