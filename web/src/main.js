@@ -157,8 +157,6 @@ game.setLanguage = (lang) => {
   try { localStorage.setItem('habib-lang', lang); } catch { /* ignore */ }
   if (!game.state) ui.openMenu();
 };
-// Keep the language button on the menu working before the first save exists.
-game.toggleLangStorage = savedLang;
 
 game.events.onMission(({ name, xp, coins }) => {
   ui.toast(`${t('toast.missionDone', { name })}  +${xp} XP  +${coins} 🪙`, 'gold');
@@ -376,7 +374,6 @@ function frame() {
 game.applyQuality();
 ui.openMenu();
 document.getElementById('loading').classList.add('hidden');
-world.sun.target = world.sun.target || new THREE.Object3D();
 frame();
 
 // Save the current location when the player leaves the page.
@@ -386,6 +383,3 @@ window.addEventListener('pagehide', () => {
     game.save();
   }
 });
-
-// Debug/testing hook (read-only usage in QA scripts)
-window.__HABIB = { game, world, playerPos, cam, step };
